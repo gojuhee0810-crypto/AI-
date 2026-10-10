@@ -26,9 +26,11 @@ import { TEXT_BUTTON, aiGenerateButtonClass } from '@/components/ai-banner/butto
 import { FORM_FIELD, FORM_STACK, inputClass } from '@/components/ai-banner/fields';
 import { ProgressStatus, Shimmer } from '@/components/ai-banner/GenerativeLoading';
 import { InfoTooltip } from '@/components/ai-banner/InfoTooltip';
+import { ResultNotice } from '@/components/ai-banner/ResultNotice';
 import { CharCounter } from '@/components/ai-banner/CharCounter';
 import { FormField, fieldProps } from '@/components/ai-banner/FormField';
 import { Radio } from '@/components/ai-banner/Radio';
+import { COPY_FAILURE_MESSAGE } from '@/lib/failure-messages';
 import type {
   GenerateCopyRequest,
   GenerateCopyResponse,
@@ -68,7 +70,7 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
 
   async function handleGenerate() {
     if (!hasInput) return;
-    patch({ isGeneratingCopy: true, selectedCopyIndex: null });
+    patch({ isGeneratingCopy: true, selectedCopyIndex: null, copyWarning: null });
     setEditingIndex(null);
     setError(null);
     try {
@@ -89,11 +91,14 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
       patch({
         copyRecommendations: data.recommendations,
         copyCategory: data.category,
+        copyWarning: data.warning ?? null,
         isGeneratingCopy: false,
         selectedCopyIndex: 0,
       });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '카피 생성에 실패했습니다.');
+    } catch {
+      // 서버가 준 문구가 아니라 화면이 정한 문구를 쓴다 — 요청이 아예 못 간 경우에도
+      // 같은 말(무엇이 안 됐는지 + 다시 시도)을 해야 하고, 서버 문구는 개발자용일 수 있다.
+      setError(COPY_FAILURE_MESSAGE);
       patch({ isGeneratingCopy: false });
     }
   }
@@ -147,9 +152,12 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
 
       {error && (
         <p className="rounded-lg bg-error-surface px-4 py-3 text-[14px] leading-[22px] text-pretty text-error">
-          카피 생성에 실패했습니다 — {error}
+          {error}
         </p>
       )}
+
+      {/* 결과는 나왔지만 확신이 낮을 때 — 막지 않고 이유와 다음 행동만 위에 둔다 */}
+      {hasResult && state.copyWarning && <ResultNotice reason={state.copyWarning} />}
 
       {/* AI 추천 카피 */}
       <section className={FORM_FIELD}>

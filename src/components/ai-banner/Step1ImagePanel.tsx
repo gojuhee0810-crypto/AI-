@@ -22,6 +22,7 @@ import {
   type ImageSourceType,
 } from '@/types/banner-flow';
 import { fitToBannerSpec } from '@/lib/banner-image-client';
+import { imageFailureLines } from '@/lib/failure-messages';
 import { IconArrowCounterclockwiseCircularLine } from '@karrotmarket/react-monochrome-icon';
 import { AlertDialog } from '@/components/ai-banner/AlertDialog';
 import { BenefitBadge } from '@/components/ai-banner/BenefitBadge';
@@ -229,9 +230,11 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
         selectedImageStyle: data.images[0]?.style ?? null,
       });
     } catch {
+      // 요청 자체가 실패하면 두 스타일 다 못 받은 것이다. 한쪽만 실패했다고 적으면
+      // 사실과 다르고(예전엔 "3D 아이콘 생성 실패"만 떴다), 문구도 다음 행동이 없었다.
       patch({
         isGeneratingImages: false,
-        partialErrors: [{ style: 'style-1-3d-basic', message: '이미지 생성에 실패했습니다.' }],
+        partialErrors: STYLE_ORDER.map((style) => ({ style, message: '' })),
       });
     }
   }
@@ -395,12 +398,17 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
               </div>
             )}
 
-            {state.partialErrors.map((err) => (
+            {/* 문구는 failure-messages.ts가 만든다 — 무엇이 안 됐는지와 다음 행동이 한 문장에. */}
+            {imageFailureLines(
+              state.partialErrors.map((err) => err.style),
+              STYLE_ORDER,
+              IMAGE_STYLE_LABEL,
+            ).map((line) => (
               <p
-                key={err.style}
+                key={line}
                 className="rounded-lg bg-error-surface px-4 py-3 text-[14px] leading-[22px] text-pretty text-error"
               >
-                {IMAGE_STYLE_LABEL[err.style]} 생성 실패 — {err.message}
+                {line}
               </p>
             ))}
           </section>

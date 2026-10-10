@@ -93,6 +93,8 @@ export interface AiBannerFlowState {
   benefit: string;
   copyRecommendations: CopyRecommendation[];
   copyCategory: string;
+  /** 카피 API가 "결과는 냈지만 확신이 낮다"고 알린 이유(예: 오브젝트-혜택 업종 불일치). 없으면 null */
+  copyWarning: string | null;
   isGeneratingCopy: boolean;
   selectedCopyIndex: number | null;
 
@@ -126,6 +128,7 @@ export const INITIAL_FLOW_STATE: AiBannerFlowState = {
   benefit: '',
   copyRecommendations: [],
   copyCategory: '',
+  copyWarning: null,
   isGeneratingCopy: false,
   selectedCopyIndex: null,
   noticeText: '',
