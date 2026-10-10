@@ -27,7 +27,3 @@ export function imageFailureLines(
     (style) => `${labelOf[style]} 생성에 실패했어요. 만들어진 이미지는 그대로 쓸 수 있어요. ${RETRY_HINT}`,
   );
 }
-
-/** 결과는 나왔지만 확신이 낮을 때 — 막지 않고, 이유와 다음 행동을 같이 말한다. */
-export const UNCERTAIN_RESULT_LEAD = '확인해 주세요';
-export const UNCERTAIN_RESULT_NEXT = '카피는 그대로 쓸 수 있어요. 오브젝트를 바꾸려면 1단계로 돌아가세요.';

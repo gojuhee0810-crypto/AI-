@@ -26,7 +26,6 @@ import { TEXT_BUTTON, aiGenerateButtonClass } from '@/components/ai-banner/butto
 import { FORM_FIELD, FORM_STACK, inputClass } from '@/components/ai-banner/fields';
 import { ProgressStatus, Shimmer } from '@/components/ai-banner/GenerativeLoading';
 import { InfoTooltip } from '@/components/ai-banner/InfoTooltip';
-import { ResultNotice } from '@/components/ai-banner/ResultNotice';
 import { CharCounter } from '@/components/ai-banner/CharCounter';
 import { FormField, fieldProps } from '@/components/ai-banner/FormField';
 import { Radio } from '@/components/ai-banner/Radio';
@@ -70,7 +69,7 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
 
   async function handleGenerate() {
     if (!hasInput) return;
-    patch({ isGeneratingCopy: true, selectedCopyIndex: null, copyWarning: null });
+    patch({ isGeneratingCopy: true, selectedCopyIndex: null });
     setEditingIndex(null);
     setError(null);
     try {
@@ -91,7 +90,6 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
       patch({
         copyRecommendations: data.recommendations,
         copyCategory: data.category,
-        copyWarning: data.warning ?? null,
         isGeneratingCopy: false,
         selectedCopyIndex: 0,
       });
@@ -155,9 +153,6 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
           {error}
         </p>
       )}
-
-      {/* 결과는 나왔지만 확신이 낮을 때 — 막지 않고 이유와 다음 행동만 위에 둔다 */}
-      {hasResult && state.copyWarning && <ResultNotice reason={state.copyWarning} />}
 
       {/* AI 추천 카피 */}
       <section className={FORM_FIELD}>

@@ -1,11 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  COPY_FAILURE_MESSAGE,
-  RETRY_HINT,
-  UNCERTAIN_RESULT_NEXT,
-  imageFailureLines,
-} from './failure-messages';
+import { COPY_FAILURE_MESSAGE, RETRY_HINT, imageFailureLines } from './failure-messages';
 import type { ImageStyleKey } from '@/types/image-generation';
 
 const ALL: ImageStyleKey[] = ['style-1-3d-basic', 'style-2-2d-flat'];
@@ -41,9 +36,4 @@ test('실패 문구는 어느 경우에도 다음 행동(다시 시도)을 담�
   for (const message of all) {
     assert.ok(message.includes('다시 시도'), `다음 행동이 없다: ${message}`);
   }
-});
-
-test('불확실한 결과 안내는 막지 않고 다음 행동을 말한다', () => {
-  assert.ok(UNCERTAIN_RESULT_NEXT.includes('그대로 쓸 수 있어요'));
-  assert.ok(UNCERTAIN_RESULT_NEXT.includes('1단계'));
 });
