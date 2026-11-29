@@ -22,12 +22,13 @@ import {
   type ImageSourceType,
 } from '@/types/banner-flow';
 import { fitToBannerSpec } from '@/lib/banner-image-client';
-import { imageFailureLines } from '@/lib/failure-messages';
+import { imageFailureLines, imageSlotFailureMessage } from '@/lib/failure-messages';
 import { IconArrowCounterclockwiseCircularLine } from '@karrotmarket/react-monochrome-icon';
 import { AlertDialog } from '@/components/ai-banner/AlertDialog';
 import { BenefitBadge } from '@/components/ai-banner/BenefitBadge';
 import { CharCounter } from '@/components/ai-banner/CharCounter';
-import { aiGenerateButtonClass } from '@/components/ai-banner/buttons';
+import { InlineError } from '@/components/ai-banner/InlineError';
+import { RETRY_ICON_BUTTON, aiGenerateButtonClass } from '@/components/ai-banner/buttons';
 import { FORM_FIELD, FORM_LABEL, FORM_OPTIONS, FORM_STACK, inputClass } from '@/components/ai-banner/fields';
 import { ProgressStatus, Shimmer } from '@/components/ai-banner/GenerativeLoading';
 import { Radio } from '@/components/ai-banner/Radio';
@@ -126,6 +127,9 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
   const [uploadError, setUploadError] = useState<UploadErrorKind | null>(null);
   const [logoError, setLogoError] = useState<UploadErrorKind | null>(null);
   const alertKind = uploadError ?? logoError;
+  // 칸의 되돌리기가 실패한 스타일. 칸 문구를 바꿔 반응이 있었음을 보인다.
+  // 일시적인 화면 상태라 저장하지 않는다.
+  const [retryFailedStyle, setRetryFailedStyle] = useState<ImageStyleKey | null>(null);
 
   const isGraphic = state.imageType === 'graphic';
   const isProduct = state.imageType === 'product';
@@ -219,7 +223,10 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
       onMissingMaterialName();
       return;
     }
-    patch({ isGeneratingImages: true, partialErrors: [], selectedImageStyle: null });
+    // 선택은 건드리지 않는다. 성공하면 아래에서 새로 고르고, 실패하면 이전 이미지와
+    // 선택이 그대로 남아야 한다 — 다시 만들다 실패했다고 이미 고른 걸 잃지 않는다.
+    setRetryFailedStyle(null);
+    patch({ isGeneratingImages: true, partialErrors: [] });
     try {
       const data = await callGenerate({ primaryObject: state.primaryObject });
       patch({
@@ -239,9 +246,31 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
     }
   }
 
-  // 스타일 한 종만 다시 만드는 handleRegenerate는 지웠다 — 카드별 재생성 버튼을
-  // 없애면서 부르는 곳이 사라졌다. /api/generate-image의 regenerateStyle 옵션은
-  // 그대로 남아 있으니, 다시 필요해지면 이 자리에 되살리면 된다.
+  // 일부만 실패했을 때 실패한 칸만 다시 만든다. 이미 만들어진 다른 스타일과 그 선택은
+  // 건드리지 않는다 — 전체를 다시 만들면 멀쩡한 결과까지 바뀐다.
+  async function handleRetryStyle(style: ImageStyleKey) {
+    if (!hasInput || state.regeneratingStyle !== null || state.isGeneratingImages) return;
+    setRetryFailedStyle(null);
+    patch({
+      regeneratingStyle: style,
+      partialErrors: state.partialErrors.filter((err) => err.style !== style),
+    });
+    try {
+      const data = await callGenerate({ primaryObject: state.primaryObject, regenerateStyle: style });
+      const created = data.images.find((img) => img.style === style);
+      if (!created) throw new Error('요청한 스타일의 이미지가 없습니다.');
+      patch({
+        images: [...state.images.filter((img) => img.style !== style), created],
+        regeneratingStyle: null,
+        // 고른 게 없으면(전부 실패했다가 한 칸만 살아난 경우) 살아난 쪽을 고른다.
+        selectedImageStyle: state.selectedImageStyle ?? style,
+      });
+    } catch {
+      setRetryFailedStyle(style);
+      // 실패한 칸을 원래대로 돌려놓는다 — 시작할 때 치웠던 오류 표시를 되살린다.
+      patch({ regeneratingStyle: null, partialErrors: state.partialErrors });
+    }
+  }
 
   return (
     <div className={FORM_STACK}>
@@ -299,7 +328,7 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
                 자리인지 흐려졌다(2026-08-11 사용자 확정). */}
             <button
               type="button"
-              disabled={!hasInput || state.isGeneratingImages}
+              disabled={!hasInput || state.isGeneratingImages || state.regeneratingStyle !== null}
               onClick={handleGenerate}
               className={aiGenerateButtonClass(generateTone)}
             >
@@ -340,7 +369,7 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
                 {STYLE_ORDER.map((style) => {
                   const image = state.images.find((img) => img.style === style);
                   const isSelected = state.selectedImageStyle === style;
-                  const isBusy = state.isGeneratingImages;
+                  const isBusy = state.isGeneratingImages || state.regeneratingStyle === style;
 
                   return (
                     // 카드 전체가 선택 영역이다. 라디오·라벨만 누를 수 있으면
@@ -370,6 +399,24 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
                         >
                           {IMAGE_STYLE_LABEL[style]}
                         </span>
+                        {/* 만들지 못한 카드에만, 우상단에 아이콘 하나. 글자 버튼은 카드가
+                            무거워지고, 성공한 카드의 주 액션(고르기)과도 섞이지 않는다
+                            — 고를 게 없는 카드라 이 자리가 비어 있다. 이름은 aria-label로. */}
+                        {!image && !isBusy && (
+                          <button
+                            type="button"
+                            aria-label={`${IMAGE_STYLE_LABEL[style]} 다시 생성하기`}
+                            title="다시 생성하기"
+                            disabled={!hasInput || state.regeneratingStyle !== null}
+                            onClick={(e) => {
+                              e.preventDefault(); // 카드 전체가 label이라 선택까지 번지는 걸 막는다
+                              handleRetryStyle(style);
+                            }}
+                            className={`ml-auto ${RETRY_ICON_BUTTON}`}
+                          >
+                            <IconArrowCounterclockwiseCircularLine aria-hidden className="size-5 shrink-0" />
+                          </button>
+                        )}
                       </div>
 
                       {isBusy ? (
@@ -386,8 +433,15 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
                               />
                             </div>
                           ) : (
-                            <div className="flex h-[132px] items-center justify-center rounded-lg bg-fill text-[13px] leading-[20px] text-fill-strong">
-                              생성되지 않았어요
+                            // 빨강은 이 칸이 맞다 — 색만으로 알리지 않도록 분홍 면 안에 문구가 있다.
+                            // 칸 안에서 말하므로 카드 밖 줄은 없다.
+                            <div className="flex h-[132px] items-center justify-center rounded-lg bg-error-surface px-4">
+                              <p
+                                role="alert"
+                                className="text-center text-[14px] leading-[22px] text-pretty text-error"
+                              >
+                                {imageSlotFailureMessage(retryFailedStyle === style, IMAGE_STYLE_LABEL[style])}
+                              </p>
                             </div>
                           )}
                         </>
@@ -402,14 +456,10 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
             {imageFailureLines(
               state.partialErrors.map((err) => err.style),
               STYLE_ORDER,
-              IMAGE_STYLE_LABEL,
+              // 전부 실패했는데 이전 이미지가 남아 있으면(다시 만들다 실패) 그걸 알린다.
+              state.images.length > 0,
             ).map((line) => (
-              <p
-                key={line}
-                className="rounded-lg bg-error-surface px-4 py-3 text-[14px] leading-[22px] text-pretty text-error"
-              >
-                {line}
-              </p>
+              <InlineError key={line} message={line} />
             ))}
           </section>
         </>

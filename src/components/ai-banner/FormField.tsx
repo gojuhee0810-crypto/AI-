@@ -83,6 +83,34 @@ export function FormOptions({ children }: { children: ReactNode }) {
   return <div className={FORM_OPTIONS}>{children}</div>;
 }
 
+/**
+ * 컨트롤 아래 한 줄 — 사유(왼쪽) + 글자수(오른쪽). FormField 밖에서 같은 줄이 필요할 때
+ * (카드 안 인라인 수정처럼 라벨을 따로 두는 곳) 이걸 그대로 쓴다. 복사하면 role="alert"나
+ * id 연결이 한쪽에서 빠진다.
+ *
+ * role="alert"은 문구가 있을 때만. 빈 채로 두면 스크린리더가 자리표시자에 대고
+ * 계속 알림을 준비한다.
+ */
+export function FieldHelper({
+  id,
+  error,
+  counter,
+}: {
+  /** 컨트롤의 id. `${id}-error`가 aria-describedby의 대상이 된다. */
+  id?: string;
+  error?: string | null;
+  counter?: { value: string; limit: number };
+}) {
+  return (
+    <div className={`${FORM_HELPER} flex items-start justify-between gap-4`}>
+      <p id={id ? `${id}-error` : undefined} role={error ? 'alert' : undefined} className="text-error">
+        {error ?? ''}
+      </p>
+      {counter ? <CharCount value={counter.value} limit={counter.limit} /> : <span />}
+    </div>
+  );
+}
+
 export function FormField(props: Props) {
   const { label, required = false, description, adornment, error, counter, children } = props;
   const isGroup = props.as === 'group';
@@ -117,18 +145,7 @@ export function FormField(props: Props) {
     <div>
       {children}
       {hasHelper && (
-        <div className={`${FORM_HELPER} flex items-start justify-between gap-4`}>
-          {/* role="alert"은 문구가 있을 때만. 빈 채로 두면 스크린리더가 자리표시자에
-              대고 계속 알림을 준비한다. */}
-          <p
-            id={htmlFor ? `${htmlFor}-error` : undefined}
-            role={error ? 'alert' : undefined}
-            className="text-error"
-          >
-            {error ?? ''}
-          </p>
-          {counter ? <CharCount value={counter.value} limit={counter.limit} /> : <span />}
-        </div>
+        <FieldHelper id={htmlFor} error={error} counter={counter} />
       )}
     </div>
   );

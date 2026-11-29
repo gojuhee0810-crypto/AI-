@@ -6,6 +6,12 @@ export type ImageStyleKey = 'style-1-3d-basic' | 'style-2-2d-flat';
 export interface GenerateImageRequest {
   /** prompt-compiler가 블루프린트로 보강할 실물/은유 오브젝트 */
   primaryObject: string;
+  /**
+   * 한 스타일만 다시 만든다. 일부 실패 뒤 실패한 칸의 "다시 생성하기"가 쓴다 —
+   * 이미 만들어진 다른 스타일은 건드리지 않는다(생성마다 API 비용이 든다).
+   * 비우면 두 스타일 모두 만든다.
+   */
+  regenerateStyle?: ImageStyleKey;
 }
 
 export interface GeneratedImage {

@@ -18,6 +18,7 @@ import { clearFlowState, loadFlowState, saveFlowState } from '@/lib/flow-state-s
 import {
   INITIAL_FLOW_STATE,
   MATERIAL_NAME_LIMIT,
+  incompleteMessage,
   isStepComplete,
   resolveButtonTone,
   type AiBannerFlowState,
@@ -99,7 +100,7 @@ export default function AiBannerStudioPage() {
   function handleNext() {
     if (!canGoNext) {
       setShowErrors(true);
-      setToast('필수 항목을 입력해주세요');
+      setToast(incompleteMessage(state));
       // 비어 있는 첫 칸으로 데려간다 — 화면이 길면 어디가 문제인지 찾아 헤맨다.
       if (state.step === 1 && !state.materialName.trim()) materialNameRef.current?.focus();
       return;

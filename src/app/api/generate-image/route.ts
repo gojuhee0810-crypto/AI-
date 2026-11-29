@@ -80,7 +80,12 @@ export async function POST(request: Request): Promise<NextResponse<GenerateImage
   if (invalid) return errorResponse('INVALID_INPUT', invalid, 400);
   const { primaryObject } = body;
 
-  const stylesToGenerate: ImageStyleKey[] = ['style-1-3d-basic', 'style-2-2d-flat'];
+  const ALL_STYLES: ImageStyleKey[] = ['style-1-3d-basic', 'style-2-2d-flat'];
+  // 모르는 값은 조용히 전부 만들지 않고 거절한다 — 비용이 드는 호출이다.
+  if (body.regenerateStyle !== undefined && !ALL_STYLES.includes(body.regenerateStyle)) {
+    return errorResponse('INVALID_INPUT', '알 수 없는 이미지 스타일입니다.', 400);
+  }
+  const stylesToGenerate: ImageStyleKey[] = body.regenerateStyle ? [body.regenerateStyle] : ALL_STYLES;
 
   // 라이브러리에 있는 오브젝트는 외부 호출이 없고, 미등록 오브젝트만 Gemini/OpenAI를
   // 부른다. MOCK_AI=1이면 전부 건너뛴다.

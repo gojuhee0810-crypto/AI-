@@ -166,10 +166,31 @@ export function isStepComplete(state: AiBannerFlowState, step: 1 | 2 | 3): boole
     return false; // 아직 유형을 안 골랐다
   }
   if (step === 2) {
-    return state.benefit.trim().length > 0 && state.selectedCopyIndex !== null;
+    if (state.benefit.trim().length === 0 || state.selectedCopyIndex === null) return false;
+    // 수정으로 글자수가 한도를 넘은 카피는 매체 규격 위반이라 다음으로 보내지 않는다.
+    // 생성 단계는 코드가 이미 검사하는데(copy-generate.ts) 수정 단계는 비어 있었다.
+    const selected = state.copyRecommendations[state.selectedCopyIndex];
+    return selected ? isCopyWithinLimits(selected) : true;
   }
   // 3단계는 확인만 하는 화면이 아니다 — 랜딩 URL이 없으면 등록 자체가 안 된다.
   return isValidLandingUrl(state.landingUrl);
+}
+
+/** 서브타이틀 15자 · 메인타이틀 14자(공백 포함) 안인가 — 카카오페이 핏배너 규격. */
+export function isCopyWithinLimits(rec: Pick<CopyRecommendation, 'subtitle' | 'maintitle'>): boolean {
+  return rec.subtitle.length <= SUBTITLE_LIMIT && rec.maintitle.length <= MAINTITLE_LIMIT;
+}
+
+/**
+ * 다음 단계가 막혔을 때 토스트 문구. 이유가 두 가지라 하나로 말하면 틀린다 —
+ * 글자수를 넘겼는데 "필수 항목을 입력해주세요"라고 하면 어디가 문제인지 알 수 없다.
+ */
+export function incompleteMessage(state: AiBannerFlowState): string {
+  if (state.step === 2 && state.benefit.trim().length > 0 && state.selectedCopyIndex !== null) {
+    const selected = state.copyRecommendations[state.selectedCopyIndex];
+    if (selected && !isCopyWithinLimits(selected)) return '카피 글자수를 확인해주세요';
+  }
+  return '필수 항목을 입력해주세요';
 }
 
 /** 색을 판단해야 하는 버튼들. */
@@ -232,7 +253,10 @@ export function resolveButtonTone(state: AiBannerFlowState, button: BrandButton)
   }
 
   // 하단 CTA. 생성이 도는 동안은 넘어갈 수 없다 — 그 사이 옐로우는 생성 버튼 몫이다.
-  if (state.isGeneratingImages || state.isGeneratingCopy) return 'disabled';
+  // 한 칸만 다시 만드는 중(regeneratingStyle)에도 같다 — 결과가 바뀌는 중에 넘어가면 안 된다.
+  if (state.isGeneratingImages || state.regeneratingStyle !== null || state.isGeneratingCopy) {
+    return 'disabled';
+  }
   return isStepComplete(state, state.step) ? 'brand' : 'disabled';
 }
 

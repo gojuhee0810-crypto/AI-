@@ -66,6 +66,25 @@ export const TONE_CLASS: Record<ButtonTone, string> = {
   disabled: 'border-transparent bg-brand-disabled text-ink disabled:text-ink/32',
 };
 
+/**
+ * 실패한 이미지 카드 우상단의 되돌리기 아이콘 버튼 — 원본 Button Icon(1-components/action/
+ * button-icon.yaml): 46×46 정사각, radius/8, 아이콘 검정. 눌리는 영역은 아이콘이 아니라
+ * 버튼 46px 전체다. 호버 때만 연한 면이 생기고, 비활성은 sunken 면 + 테두리(원본 그대로).
+ *
+ * 처음엔 32×32로 줄여 썼는데 옆의 48px 생성 버튼에 비해 너무 작았다. 카드 헤더 줄은 26px라
+ * 46px를 그대로 넣으면 헤더가 커져 두 카드의 이미지 칸 높이가 어긋난다 — 위아래 음수
+ * 여백(-my-2.5)으로 줄 높이는 지키고 눌리는 영역만 키운다.
+ *
+ * 2026-08-11에 카드마다 있던 글자 버튼 `다시 생성하기`를 걷은 이유는 카드의 주 액션
+ * `고르기`와 뒤섞였기 때문이다. 만들지 못한 카드에는 고를 게 없어 그 자리가 비어
+ * 있고, 아이콘 하나는 카드를 무겁게 하지 않는다. 성공한 카드에는 두지 않는다.
+ */
+export const RETRY_ICON_BUTTON = [
+  '-my-2.5 flex size-[46px] shrink-0 items-center justify-center rounded-lg text-ink',
+  'transition-[background-color,scale] duration-150 enabled:hover:bg-ink/[0.06] enabled:active:scale-[0.96]',
+  'disabled:cursor-not-allowed disabled:border disabled:border-line disabled:bg-sidebar',
+].join(' ');
+
 // Chip(CHIP_BASE·CHIP_OUTLINE)은 지웠다. 원본 Button은 md 36 / lg 48 두 크기뿐이라
 // h-8·13px은 근거가 없었고, 문서가 "13/20은 Chip 전용"으로 허용해둔 예외가 오히려
 // 스케일 이탈의 우회로가 됐다 — 2026-08-11 감사에서 13px 쓰임 4곳 중 칩은 0곳이고

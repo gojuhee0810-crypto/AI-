@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   INITIAL_FLOW_STATE,
+  incompleteMessage,
+  isCopyWithinLimits,
   isStepComplete,
   isValidLandingUrl,
   resolveBannerImageUrl,
@@ -318,4 +320,47 @@ test('옅은 노랑은 못 누르는 버튼만 쓴다 — 누를 수 있으면 �
     'disabled',
     '결과가 있으면 다시 만들 수 있으므로 disabled가 아니다',
   );
+});
+
+// ── 카피 수정 글자수 한도 ─────────────────────────────────────────
+
+test('서브 15자·메인 14자까지는 한도 안이다 (경계 포함)', () => {
+  assert.equal(isCopyWithinLimits({ subtitle: 'ㄱ'.repeat(15), maintitle: 'ㄱ'.repeat(14) }), true);
+});
+
+test('서브 16자 또는 메인 15자면 한도를 넘는다', () => {
+  assert.equal(isCopyWithinLimits({ subtitle: 'ㄱ'.repeat(16), maintitle: '메인' }), false);
+  assert.equal(isCopyWithinLimits({ subtitle: '서브', maintitle: 'ㄱ'.repeat(15) }), false);
+});
+
+test('수정으로 한도를 넘긴 카피를 고른 채로는 2단계가 끝나지 않는다', () => {
+  const over = { ...copy, maintitle: 'ㄱ'.repeat(15) };
+  const state = build({ benefit: '10% 할인', copyRecommendations: [over], selectedCopyIndex: 0 });
+  assert.equal(isStepComplete(state, 2), false);
+  assert.equal(isStepComplete({ ...state, copyRecommendations: [copy] }, 2), true);
+});
+
+test('한도를 넘긴 건 고르지 않은 카피면 상관없다', () => {
+  const over = { ...copy, maintitle: 'ㄱ'.repeat(15) };
+  const state = build({ benefit: '10% 할인', copyRecommendations: [copy, over], selectedCopyIndex: 0 });
+  assert.equal(isStepComplete(state, 2), true);
+});
+
+test('막힌 이유가 글자수면 토스트도 글자수를 말한다', () => {
+  const over = { ...copy, subtitle: 'ㄱ'.repeat(16) };
+  const overState = build({ step: 2, benefit: '10% 할인', copyRecommendations: [over], selectedCopyIndex: 0 });
+  assert.equal(incompleteMessage(overState), '카피 글자수를 확인해주세요');
+  assert.equal(incompleteMessage(build({ step: 2 })), '필수 항목을 입력해주세요');
+});
+
+test('한 칸만 다시 만드는 중에는 하단 CTA도 눌리지 않는다', () => {
+  const ready = build({
+    step: 1,
+    imageType: 'graphic',
+    materialName: '여름 배너',
+    images: [img('style-2-2d-flat', 'a')],
+    selectedImageStyle: 'style-2-2d-flat',
+  });
+  assert.equal(resolveButtonTone(ready, 'submit'), 'brand');
+  assert.equal(resolveButtonTone({ ...ready, regeneratingStyle: 'style-1-3d-basic' }, 'submit'), 'disabled');
 });

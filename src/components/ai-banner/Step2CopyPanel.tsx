@@ -18,6 +18,7 @@ import {
   COPY_PATTERN_LABEL,
   MAINTITLE_LIMIT,
   SUBTITLE_LIMIT,
+  isCopyWithinLimits,
   resolveButtonTone,
   resolveObjectTag,
   type AiBannerFlowState,
@@ -26,10 +27,10 @@ import { TEXT_BUTTON, aiGenerateButtonClass } from '@/components/ai-banner/butto
 import { FORM_FIELD, FORM_STACK, inputClass } from '@/components/ai-banner/fields';
 import { ProgressStatus, Shimmer } from '@/components/ai-banner/GenerativeLoading';
 import { InfoTooltip } from '@/components/ai-banner/InfoTooltip';
-import { CharCounter } from '@/components/ai-banner/CharCounter';
-import { FormField, fieldProps } from '@/components/ai-banner/FormField';
+import { InlineError } from '@/components/ai-banner/InlineError';
+import { FieldHelper, FormField, fieldProps } from '@/components/ai-banner/FormField';
 import { Radio } from '@/components/ai-banner/Radio';
-import { COPY_FAILURE_MESSAGE } from '@/lib/failure-messages';
+import { copyFailureMessage, copyOverLimitMessage } from '@/lib/failure-messages';
 import type {
   GenerateCopyRequest,
   GenerateCopyResponse,
@@ -57,6 +58,7 @@ const BENEFIT_LIMIT = 25;
 
 export function Step2CopyPanel({ state, patch, showErrors }: Props) {
   const benefitId = useId();
+  const editFieldId = useId();
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,7 +71,9 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
 
   async function handleGenerate() {
     if (!hasInput) return;
-    patch({ isGeneratingCopy: true, selectedCopyIndex: null });
+    // 선택은 건드리지 않는다. 성공하면 아래에서 0번으로 새로 고르고, 실패하면 이전
+    // 결과와 선택이 그대로 남아야 한다 — 다시 만들다 실패했다고 이미 고른 걸 잃지 않는다.
+    patch({ isGeneratingCopy: true });
     setEditingIndex(null);
     setError(null);
     try {
@@ -96,7 +100,8 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
     } catch {
       // 서버가 준 문구가 아니라 화면이 정한 문구를 쓴다 — 요청이 아예 못 간 경우에도
       // 같은 말(무엇이 안 됐는지 + 다시 시도)을 해야 하고, 서버 문구는 개발자용일 수 있다.
-      setError(COPY_FAILURE_MESSAGE);
+      // 이전 결과가 남아 있으면(다시 추천 받다 실패) 그건 그대로 쓸 수 있다고 알린다.
+      setError(copyFailureMessage(hasResult));
       patch({ isGeneratingCopy: false });
     }
   }
@@ -148,11 +153,7 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
         </button>
       </section>
 
-      {error && (
-        <p className="rounded-lg bg-error-surface px-4 py-3 text-[14px] leading-[22px] text-pretty text-error">
-          {error}
-        </p>
-      )}
+      {error && <InlineError message={error} />}
 
       {/* AI 추천 카피 */}
       <section className={FORM_FIELD}>
@@ -191,7 +192,10 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
               const isSelected = state.selectedCopyIndex === index;
               // 선택과 묶는다. 수정 중에 다른 카피를 고르면 닫아야 하는데,
               // 그 카드에는 이제 '완료' 버튼이 없어 열린 채로 갇힌다.
-              const isEditing = isSelected && editingIndex === index;
+              // 한도를 넘긴 카피는 닫히지 않는다 — 매체 규격 위반인 채로 '완료'가 되면
+              // 안 되고, 어디가 문제인지는 열려 있어야 보인다.
+              const overLimit = !isCopyWithinLimits(rec);
+              const isEditing = isSelected && (editingIndex === index || overLimit);
               return (
                 <label
                   key={rec.pattern}
@@ -233,9 +237,11 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
                       type="button"
                       onClick={(e) => {
                         e.preventDefault(); // label 안이라 선택까지 번지는 걸 막는다
+                        if (overLimit) return; // 글자수를 맞춰야 닫힌다 — 이유는 아래 입력 칸이 말한다
                         setEditingIndex(isEditing ? null : index);
                       }}
-                      className={TEXT_BUTTON}
+                      aria-disabled={overLimit || undefined}
+                      className={`${TEXT_BUTTON} ${overLimit ? 'cursor-not-allowed opacity-40 hover:text-ink' : ''}`}
                     >
                       {/* 3단계 소재 정보 행과 같은 연필이다. 거기선 줄 전체가
                           버튼이라 아이콘만 두고, 여기선 이 버튼이 컨트롤이라
@@ -255,7 +261,14 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
                         ['서브타이틀', 'subtitle', SUBTITLE_LIMIT],
                         ['메인타이틀', 'maintitle', MAINTITLE_LIMIT],
                       ] as const
-                    ).map(([label, field, limit]) => (
+                    ).map(([label, field, limit]) => {
+                      const id = `${editFieldId}-${index}-${field}`;
+                      // 입력은 막지 않고 알린다. maxLength로 자르면 붙여넣은 글자가 말없이
+                      // 사라지고, 한글 조합 중에는 마지막 글자가 어긋난다. 넘긴 채로 두되
+                      // 붉게 + 사유 한 줄 + 카운터로 보여주고, 완료·다음을 막는다.
+                      const fieldError =
+                        rec[field].length > limit ? copyOverLimitMessage(label, limit) : null;
+                      return (
                       // 폼 항목 해부도 그대로: 라벨 → space/15 → 컨트롤 → space/6 → 카운터.
                       // 예전엔 gap-1(4)로 셋을 한꺼번에 띄우고, 카운터를 px-4 span으로 한 번 더
                       // 감싸서 CharCounter의 px-4와 겹쳤다. 간격이 어디서 오는지 알 수 없었다.
@@ -265,16 +278,18 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
                           {/* 카드가 이미 <label>이라 여기에 또 <label>을 두면 중첩된다.
                               옆의 글자는 눈으로만 읽히므로 이름은 aria-label로 준다. */}
                           <input
+                            {...fieldProps(id, false, fieldError)}
                             type="text"
                             aria-label={label}
                             value={rec[field]}
                             onChange={(e) => updateRecommendation(index, field, e.target.value)}
-                            className={inputClass(false, 'h-12')}
+                            className={inputClass(fieldError !== null, 'h-12')}
                           />
-                          <CharCounter value={rec[field]} limit={limit} />
+                          <FieldHelper id={id} error={fieldError} counter={{ value: rec[field], limit }} />
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   // 면은 실물 카피가 가진다. 예전엔 근거가 면을 갖고 카피가 맨몸으로
