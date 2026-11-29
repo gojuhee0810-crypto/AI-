@@ -33,6 +33,9 @@ const nextConfig: NextConfig = {
       './node_modules/onnxruntime-node/bin/napi-v3/darwin/**',
       './node_modules/onnxruntime-node/bin/napi-v3/win32/**',
       './node_modules/onnxruntime-node/bin/napi-v3/linux/arm64/**',
+      // GPU용 바이너리는 .npmrc가 내려받지 않게 하지만, 받아졌더라도 함수에 담지 않는다.
+      './node_modules/onnxruntime-node/bin/napi-v3/linux/x64/libonnxruntime_providers_cuda.so',
+      './node_modules/onnxruntime-node/bin/napi-v3/linux/x64/libonnxruntime_providers_tensorrt.so',
     ],
   },
 };
