@@ -12,7 +12,7 @@
 // 패턴명은 파랑이 아니라 검정 볼드다 — 파랑은 링크 색이라 못 누르는 글자에
 // 누르라는 신호를 붙이게 된다.
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { IconPenHorizlineLine } from '@karrotmarket/react-monochrome-icon';
 import {
   COPY_PATTERN_LABEL,
@@ -31,11 +31,8 @@ import { InlineError } from '@/components/ai-banner/InlineError';
 import { FieldHelper, FormField, fieldProps } from '@/components/ai-banner/FormField';
 import { Radio } from '@/components/ai-banner/Radio';
 import { copyFailureMessage, copyOverLimitMessage } from '@/lib/failure-messages';
-import type {
-  GenerateCopyRequest,
-  GenerateCopyResponse,
-  GenerateCopyErrorResponse,
-} from '@/types/copy-generation';
+import { makeLocalCopy } from '@/lib/local-copy';
+import type { GenerateCopyRequest } from '@/types/copy-generation';
 
 interface Props {
   state: AiBannerFlowState;
@@ -61,6 +58,8 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
   const editFieldId = useId();
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // '다시 추천 받기'를 누를 때마다 다음 표현으로 넘어간다.
+  const variantRef = useRef(0);
 
   const hasInput = state.benefit.trim().length > 0;
   // 색만으로 에러를 알리지 않는다 — 원본의 예외 없는 규칙이다.
@@ -82,15 +81,9 @@ export function Step2CopyPanel({ state, patch, showErrors }: Props) {
         objectTag: resolveObjectTag(state),
         benefit: state.benefit,
       };
-      const res = await fetch('/api/generate-copy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data: GenerateCopyResponse | GenerateCopyErrorResponse = await res.json();
-      if (!res.ok || 'error' in data) {
-        throw new Error('error' in data ? data.error.message : '카피 생성에 실패했습니다.');
-      }
+      // API 없이 브라우저에서 만든다(2026-11-29 사용자 요청). 서버의 AI 생성
+      // (/api/generate-copy)으로 되돌리려면 이 한 줄을 fetch로 바꾸면 된다.
+      const data = makeLocalCopy(body, variantRef.current++);
       patch({
         copyRecommendations: data.recommendations,
         copyCategory: data.category,
