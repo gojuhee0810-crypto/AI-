@@ -22,6 +22,7 @@ import {
   type ImageSourceType,
 } from '@/types/banner-flow';
 import { fitToBannerSpec } from '@/lib/banner-image-client';
+import { generateImages } from '@/lib/generate-images';
 import { imageFailureLines, imageSlotFailureMessage } from '@/lib/failure-messages';
 import { IconArrowCounterclockwiseCircularLine } from '@karrotmarket/react-monochrome-icon';
 import { AlertDialog } from '@/components/ai-banner/AlertDialog';
@@ -202,7 +203,7 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
     readUpload(file, LOGO_UPLOAD_RULE, (dataUrl) => patch({ logoUrl: dataUrl }), setLogoError);
   }
 
-  async function callGenerate(body: GenerateImageRequest) {
+  async function requestServer(body: GenerateImageRequest) {
     const res = await fetch('/api/generate-image', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -214,6 +215,9 @@ export function Step1ImagePanel({ state, patch, showErrors, onMissingMaterialNam
     }
     return data;
   }
+
+  // 등록해 둔 이미지는 서버를 거치지 않는다 — 없는 스타일만 API를 부른다.
+  const callGenerate = (body: GenerateImageRequest) => generateImages(body, requestServer);
 
   async function handleGenerate() {
     if (!hasInput || !isGraphic) return;

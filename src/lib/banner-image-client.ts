@@ -26,6 +26,9 @@ export async function fitToBannerSpec(dataUrl: string): Promise<string> {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('canvas 2d 컨텍스트를 만들 수 없습니다.');
 
+  // 큰 원본(1024px 이상)을 240으로 줄이므로 기본 보간으로는 가장자리가 거칠어진다.
+  ctx.imageSmoothingQuality = 'high';
+
   const { width, height, x, y } = containBox(image.naturalWidth, image.naturalHeight);
   ctx.drawImage(image, x, y, width, height);
 
